@@ -4,8 +4,9 @@ description: "The herdr-plus config directory: herdr's managed plugin dir, the p
 weight: 90
 ---
 
-herdr-plus keeps its configuration in herdr's **managed plugin directory**. There's
-no central config file — everything is a file per entry.
+herdr-plus keeps its configuration in herdr's **managed plugin directory**. Projects,
+actions and layouts are a file per entry; a few global settings live in an optional
+`config.toml`.
 
 ## Finding the config directory
 
@@ -28,6 +29,7 @@ upgrade**, so your projects and quick actions survive a reinstall.
 
 ```text
 <config-dir>/
+  config.toml        # optional global settings
   projects/          # one *.toml per project
     options-cafe.toml
     bevio.toml
@@ -41,6 +43,10 @@ upgrade**, so your projects and quick actions survive a reinstall.
     ...
 ```
 
+- **`config.toml`** holds optional global settings: the worktree branch prefix,
+  how each picker opens, and the order of group headings in the Projects browser
+  (`[projects] group_order`, see [Ordering projects and groups](../projects/#ordering-projects-and-groups)).
+  Without the file everything uses its default.
 - **`projects/`** holds your [project templates](../projects/). Each `*.toml`
   defines one project. This directory **starts empty** — the Projects browser's
   onboarding screen explains how to add your first one.
@@ -56,7 +62,8 @@ upgrade**, so your projects and quick actions survive a reinstall.
 
 In both directories the rule is the same: **add a file to add an entry, delete a
 file to remove it.** File names don't matter — only the contents. Entries are
-sorted by their `name` in the UI.
+sorted by their `name` in the UI, except projects that set an
+[`order`](../projects/#order), which come first.
 
 > **Important:** A malformed or invalid file fails the whole load for that
 > directory, with an error naming the offending file. This is deliberate: a typo
