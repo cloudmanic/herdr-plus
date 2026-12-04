@@ -114,6 +114,12 @@ type Project struct {
 	// no project sets one, the browser stays a plain, heading-less list.
 	Group string `toml:"group"`
 
+	// Order is an optional position for the project in the browser, 1 or more;
+	// 0 means unset. Projects that set it come first, lowest value first; the
+	// rest follow alphabetically.
+	// Within a group the same rule applies under that group's heading.
+	Order int `toml:"order"`
+
 	WorkingDir string       `toml:"working_dir"`
 	Tabs       []ProjectTab `toml:"tabs"`
 
@@ -150,7 +156,8 @@ func ensureProjectsDir() (string, error) {
 }
 
 // loadProjects reads, parses, and validates every *.toml project in the projects
-// directory, returning them sorted by name. A malformed or invalid file fails the
+// directory, returning them sorted by order and then by name (see
+// sortProjects). A malformed or invalid file fails the
 // whole load with a message naming the offending files, so config mistakes
 // surface loudly instead of a project silently going missing. An empty directory
 // returns an empty slice (not an error) so the caller can show the empty-state.
@@ -190,8 +197,23 @@ func loadProjects() ([]Project, error) {
 		return nil, fmt.Errorf("invalid project files in %s:\n%s", dir, strings.Join(problems, "\n"))
 	}
 
-	sort.Slice(projects, func(i, j int) bool { return projects[i].Name < projects[j].Name })
+	sortProjects(projects)
 	return projects, nil
+}
+
+// sortProjects puts projects that set an order first, ascending, and the rest
+// after them; ties and unordered projects fall back to name order.
+func sortProjects(projects []Project) {
+	sort.SliceStable(projects, func(i, j int) bool {
+		oi, oj := projects[i].Order, projects[j].Order
+		if oi != oj {
+			if oi == 0 || oj == 0 {
+				return oj == 0
+			}
+			return oi < oj
+		}
+		return projects[i].Name < projects[j].Name
+	})
 }
 
 // validate checks that a project is internally consistent before we ever try to
@@ -205,6 +227,9 @@ func (p Project) validate() error {
 	}
 	if len(p.Tabs) == 0 {
 		return fmt.Errorf("project %q (%s): needs at least one [[tabs]] entry", p.Name, p.source)
+	}
+	if p.Order < 0 {
+		return fmt.Errorf("project %q (%s): order must not be negative, got %d", p.Name, p.source, p.Order)
 	}
 	return validateTabs(p.Name, p.source, p.Tabs)
 }

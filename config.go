@@ -54,6 +54,11 @@ type PluginConfig struct {
 		// `plugin pane open --placement`). Empty keeps the built-in default,
 		// zoomed.
 		Placement string `toml:"placement"`
+
+		// GroupOrder lists group names in the order their headings appear in the
+		// browser, matched case-insensitively. Groups not listed follow in
+		// alphabetical order, and the "Ungrouped" heading always comes last.
+		GroupOrder []string `toml:"group_order"`
 	} `toml:"projects"`
 
 	QuickActions struct {

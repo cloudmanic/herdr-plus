@@ -128,8 +128,8 @@ const ungroupedHeading = "Ungrouped"
 // Projects are arranged into group headings (see orderProjectsByGroup) and the
 // resulting display order is stored on the model so each list row's ref indexes
 // straight back into it.
-func newProjectsModel(projects []Project, projectsDir, branchPrefix string) projectsModel {
-	ordered, items := orderProjectsByGroup(projects)
+func newProjectsModel(projects []Project, projectsDir, branchPrefix string, groupOrder []string) projectsModel {
+	ordered, items := orderProjectsByGroup(projects, groupOrder)
 	branchInput := textinput.New()
 	branchInput.Prompt = ""
 	branchInput.Placeholder = "empty → generated name"
@@ -148,17 +148,17 @@ func newProjectsModel(projects []Project, projectsDir, branchPrefix string) proj
 
 // orderProjectsByGroup arranges projects for the browser and returns them in
 // display order alongside the matching list rows. Grouping engages only when at
-// least one project declares a group: named groups come first in
-// case-insensitive alphabetical order, each introduced by a non-selectable
-// heading row, followed by any group-less projects under an "Ungrouped" heading.
-// Within every group the input order (name-sorted by loadProjects) is preserved,
-// so a client's projects stay alphabetized under their heading. Each selectable
+// least one project declares a group: named groups come first, those listed in
+// groupOrder in that order and the rest in case-insensitive alphabetical order,
+// each introduced by a non-selectable heading row, followed by any group-less
+// projects under an "Ungrouped" heading. Within every group the input order
+// (sorted by order and name in loadProjects) is preserved. Each selectable
 // row's ref indexes into the returned slice, so the caller stores that slice and
 // looks a project up by ref directly. When no project declares a group, the input
 // is returned unchanged with a plain, heading-less list. Filtering is unaffected:
 // the fuzzyList drops heading rows while a query is active, collapsing back to one
 // ranked list.
-func orderProjectsByGroup(projects []Project) ([]Project, []listItem) {
+func orderProjectsByGroup(projects []Project, groupOrder []string) ([]Project, []listItem) {
 	// Does anything opt into grouping? If not, emit a plain list whose refs index
 	// straight into the unchanged input.
 	grouped := false
@@ -177,7 +177,7 @@ func orderProjectsByGroup(projects []Project) ([]Project, []listItem) {
 	}
 
 	// Partition into named groups (first-seen order recorded for sorting) plus the
-	// group-less remainder, preserving each project's incoming name order.
+	// group-less remainder, preserving each project's incoming order.
 	byGroup := map[string][]Project{}
 	var groupNames []string
 	var ungrouped []Project
@@ -193,10 +193,26 @@ func orderProjectsByGroup(projects []Project) ([]Project, []listItem) {
 		byGroup[g] = append(byGroup[g], p)
 	}
 
-	// Sort group headings case-insensitively, falling back to the raw label so two
-	// groups differing only in case still order deterministically.
+	// Groups named in groupOrder come first, in that order; the rest sort
+	// case-insensitively, falling back to the raw label so two groups differing
+	// only in case still order deterministically.
+	rank := map[string]int{}
+	for i, g := range groupOrder {
+		key := strings.ToLower(strings.TrimSpace(g))
+		if _, dup := rank[key]; !dup {
+			rank[key] = i
+		}
+	}
 	sort.SliceStable(groupNames, func(i, j int) bool {
 		li, lj := strings.ToLower(groupNames[i]), strings.ToLower(groupNames[j])
+		ri, iok := rank[li]
+		rj, jok := rank[lj]
+		if iok != jok {
+			return iok
+		}
+		if iok && ri != rj {
+			return ri < rj
+		}
 		if li == lj {
 			return groupNames[i] < groupNames[j]
 		}

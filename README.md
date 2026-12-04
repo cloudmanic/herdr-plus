@@ -79,6 +79,7 @@ branch_prefix = "your-name/" # used verbatim; include your own trailing /
 
 [projects]
 placement = "zoomed" # overlay, popup, split, tab, or zoomed; default is zoomed
+group_order = ["work", "personal"] # group headings in this order; see Ordering
 
 [quick_actions]
 placement = "overlay" # overlay, popup, split, tab, or zoomed; default is overlay
@@ -204,6 +205,25 @@ in the browser (handy when one client has several). Projects sharing a `group` a
 shown together; group-less ones fall under an **Ungrouped** heading. Grouping only
 engages when at least one project sets a `group` — otherwise the list is plain.
 Filtering ignores headings: start typing and it collapses to one ranked list.
+
+### Ordering
+
+By default projects are listed by name, and group headings alphabetically. To put
+the projects you open most at the top, give them an `order`:
+
+```toml
+name = "api"
+group = "work"
+order = 1
+```
+
+Projects with an `order` (1 or more) come first, lowest value first; projects
+without one follow by name. `order = 0` is the same as leaving it out, and a
+negative value is a load error. Inside a group the same rule applies under that group's heading.
+
+Group headings follow `group_order` in `config.toml` (matched case-insensitively).
+Groups not listed there come after the listed ones, alphabetically, and
+**Ungrouped** always stays last.
 
 ### Split panes within a tab
 

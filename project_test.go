@@ -9,6 +9,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -156,6 +157,109 @@ func TestLoadProjectsRejectsInvalidFile(t *testing.T) {
 
 	if _, err := loadProjects(); err == nil {
 		t.Fatal("expected error for project with no tabs, got nil")
+	}
+}
+
+// TestSortProjectsOrderedFirst confirms projects with a non-zero order come
+// before those without, lower order first.
+func TestSortProjectsOrderedFirst(t *testing.T) {
+	projects := []Project{
+		{Name: "Alpha"},
+		{Name: "Zulu", Order: 1},
+		{Name: "Bravo", Order: 5},
+		{Name: "Charlie", Order: 0},
+	}
+	sortProjects(projects)
+
+	if got, want := namesOf(projects), "Zulu,Bravo,Alpha,Charlie"; got != want {
+		t.Fatalf("sorted = %q, want %q", got, want)
+	}
+}
+
+// TestSortProjectsTiesFallBackToName confirms equal orders, and projects with
+// no order at all, are sorted by name.
+func TestSortProjectsTiesFallBackToName(t *testing.T) {
+	projects := []Project{
+		{Name: "Delta"},
+		{Name: "Charlie", Order: 2},
+		{Name: "Bravo", Order: 2},
+		{Name: "Alpha"},
+	}
+	sortProjects(projects)
+
+	if got, want := namesOf(projects), "Bravo,Charlie,Alpha,Delta"; got != want {
+		t.Fatalf("sorted = %q, want %q", got, want)
+	}
+}
+
+// TestLoadProjectsSortsByOrder confirms loadProjects hands projects over in
+// order-then-name order and reads the toml key "order".
+func TestLoadProjectsSortsByOrder(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", tmp)
+	dir := projectsDirIn(t, tmp)
+
+	files := map[string]string{
+		"alpha.toml": "name = \"Alpha\"\nworking_dir = \"/tmp\"\n\n[[tabs]]\nname = \"run\"\n",
+		"bravo.toml": "name = \"Bravo\"\norder = 2\nworking_dir = \"/tmp\"\n\n[[tabs]]\nname = \"run\"\n",
+		"zulu.toml":  "name = \"Zulu\"\norder = 1\nworking_dir = \"/tmp\"\n\n[[tabs]]\nname = \"run\"\n",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+
+	projects, err := loadProjects()
+	if err != nil {
+		t.Fatalf("loadProjects: %v", err)
+	}
+	if got, want := namesOf(projects), "Zulu,Bravo,Alpha"; got != want {
+		t.Fatalf("loaded = %q, want %q", got, want)
+	}
+}
+
+// TestLoadProjectsRejectsNegativeOrder confirms a negative order fails the load
+// and the error names the offending file.
+func TestLoadProjectsRejectsNegativeOrder(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", tmp)
+	dir := projectsDirIn(t, tmp)
+
+	content := "name = \"Neg\"\norder = -1\nworking_dir = \"/tmp\"\n\n[[tabs]]\nname = \"run\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "negative-order.toml"), []byte(content), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	_, err := loadProjects()
+	if err == nil {
+		t.Fatal("expected error for negative order, got nil")
+	}
+	if !strings.Contains(err.Error(), "negative-order.toml") {
+		t.Fatalf("error %q does not name negative-order.toml", err)
+	}
+}
+
+// TestProjectValidateOrder confirms a negative order is invalid while zero and
+// positive orders are accepted.
+func TestProjectValidateOrder(t *testing.T) {
+	tabs := []ProjectTab{{Name: "t"}}
+	cases := []struct {
+		name    string
+		order   int
+		wantErr bool
+	}{
+		{"negative", -1, true},
+		{"zero means no order", 0, false},
+		{"positive", 3, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			err := Project{Name: "A", Order: c.order, Tabs: tabs}.validate()
+			if (err != nil) != c.wantErr {
+				t.Fatalf("validate() err = %v, wantErr = %v", err, c.wantErr)
+			}
+		})
 	}
 }
 
