@@ -9,6 +9,7 @@
 name = "Options Cafe"
 description = "The main options.cafe monorepo"
 group = "Cloudmanic"                                      # optional: cluster a client's projects under a heading
+order = 1                                                 # optional: lower comes first in the browser; unset ones follow by name
 working_dir = "~/Development/options-cafe/options.cafe"   # ~ and $VARS expand
 
 [[tabs]]

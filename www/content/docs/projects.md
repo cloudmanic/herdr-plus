@@ -84,6 +84,13 @@ Optional. A label that clusters related projects in the browser — see
 [Grouping projects by client](#grouping-projects-by-client). It has no effect on
 the workspace that opens; it only changes how the browser is laid out.
 
+### `order`
+
+Optional. A number from 1 up that moves the project up the browser — lower comes
+first, and projects without an `order` follow by name. `0` is the same as leaving
+it out; a negative value is a load error. See
+[Ordering projects and groups](#ordering-projects-and-groups).
+
 ### `working_dir`
 
 The directory the workspace is rooted at. A leading `~` expands to your home
@@ -251,11 +258,36 @@ How the browser lays out:
 - **Headings appear only when used.** If no project sets a `group`, the browser
   is a plain, flat list — nothing changes.
 - **Named groups come first**, in case-insensitive alphabetical order by group
-  name. A client's projects keep their usual name order under the heading.
+  name unless you set [`group_order`](#ordering-projects-and-groups). A client's
+  projects keep their usual order under the heading.
 - **Group-less projects** fall under a catch-all **Ungrouped** heading at the
   bottom, so a mix of grouped and ungrouped projects is always clearly labeled.
 - **Search is unchanged.** Start typing and the headings drop away — you filter a
   single ranked list across every project, grouped or not.
+
+## Ordering projects and groups
+
+Alphabetical order rarely matches how often you open things. Give the projects you
+reach for most an `order`, and they rise to the top — of the whole list, or of
+their group's heading:
+
+```toml
+name = "Acme — Web"
+group = "Acme Co."
+order = 1
+```
+
+Projects with an `order` come first, lowest value first; the rest follow by name.
+
+Group headings are ordered in `config.toml` next to the projects directory:
+
+```toml
+[projects]
+group_order = ["Acme Co.", "Personal"]
+```
+
+Names match case-insensitively. Groups you leave out come after the listed ones,
+alphabetically, and **Ungrouped** always stays at the bottom.
 
 ## Opening a project by name
 

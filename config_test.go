@@ -118,6 +118,26 @@ func TestLoadPluginConfigParsesPlacements(t *testing.T) {
 	}
 }
 
+// TestLoadPluginConfigParsesGroupOrder confirms config.toml can set the optional
+// project group display order.
+func TestLoadPluginConfigParsesGroupOrder(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HERDR_PLUGIN_CONFIG_DIR", dir)
+
+	toml := "[projects]\ngroup_order = [\"Work\", \"Personal\"]\n"
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(toml), 0o644); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	cfg, err := loadPluginConfig()
+	if err != nil {
+		t.Fatalf("loadPluginConfig: %v", err)
+	}
+	if len(cfg.Projects.GroupOrder) != 2 || cfg.Projects.GroupOrder[0] != "Work" || cfg.Projects.GroupOrder[1] != "Personal" {
+		t.Fatalf("GroupOrder = %v, want [Work Personal]", cfg.Projects.GroupOrder)
+	}
+}
+
 // TestResolvePlacement covers the fallback rules: empty config keeps the
 // default, a valid override is used as-is, and an invalid value falls back
 // rather than being passed through to herdr.
